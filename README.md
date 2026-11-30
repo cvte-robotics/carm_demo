@@ -353,7 +353,8 @@ Python SDK 统一使用 `carm` 包（纯 Python 实现，基于 WebSocket 协议
 | ✅ set_ready()/set_servo_enable()/set_control_mode()                    | ✅ set_ready()/set_servo_enable()/set_control_mode()                                                                                             | 控制器准备、伺服使能、模式 |
 | ✅ emergency_stop()/task_stop()                                         | ✅ emergency_stop()/task_stop()                                                                                                                  | 急停与任务停止             |
 | ✅ set_debug()                                                          | ✅ set_debug()                                                                                                                                   | 设置调试模式               |
-| ✅ set_passthrough_data()                                               | ✅ set_passthrough_data()                                                                                                                        | CAN 透传收发               |
+| ✅ set_passthrough_data()                                               | ❌（D3 双臂底层为 EtherCAT，不支持 CAN 透传，改用 set_left/right_ecat_passthrough_data()）                                                       | CAN 透传收发               |
+| ✅ set_ecat_passthrough_data()                                          | ✅ set_left/right_ecat_passthrough_data()                                                                                                        | EtherCAT CAN/CAN FD 帧透传 |
 | **状态获取**                                                      |                                                                                                                                                  |                            |
 | ✅ get_version()/get_config()/get_eeff_config()/get_status()            | ✅ get_version()/get_left_right_config()/get_left_right_eeff_config()/get_left_right_status()                                                    | 版本、关节/末端配置与状态  |
 | ✅ get_joint_pos()/vel()/tau()                                          | ✅ get_left_right_joint_pos()/vel()/tau()                                                                                                        | 实际关节位置/速度/力矩     |
@@ -404,11 +405,32 @@ python 示例中包括：
 + `carm_ros.py` / `carm_ros2.py`：基于 `CArmSingleCol` 的单臂 ROS 1 / ROS 2 话题封装节点
 + `carm_dual_ros.py` / `carm_dual_ros2.py`：基于 `CArmDualBot` 的双臂 ROS 1 / ROS 2 话题封装节点
 + `carm_bot_demo.py`：单臂图形界面示例
++ `ecat2can_passthrough_hand.py`：EtherCAT-CAN 转接板灵巧手控制示例（单臂/人形双臂）
++ `ecat_passthrough_hand.py`：基于 SDK 新增接口
+  `CArmDualBot.set_left/right_ecat_raw_passthrough_data` 的 Tuoyuan LinkerHand O6
+  灵巧手 ECAT RAW 透传示例（人形双臂，`--arm-index 0` 左手 / `1` 右手）。
+  默认执行全部张开、握住、竖大拇指三个整体动作，也可用于原始透传测试
 
 推荐先运行单臂示例：
 
 ```plaintext
 python3 ./python/carm_demo.py
+```
+
+Tuoyuan LinkerHand O6 灵巧手 ECAT RAW 透传运动示例（依次执行全部张开、握住、竖大拇指）：
+
+```plaintext
+python3 ./python/ecat_passthrough_hand.py pose \
+    --host 10.42.0.101 --port 8090 --arm-index 0
+```
+
+原始透传测试：
+
+```plaintext
+python3 ./python/ecat_passthrough_hand.py roundtrip \
+    --host 10.42.0.101 --port 8090 --arm-index 0 \
+    --positions 0x80 0x80 0x80 0x80 0x80 0x80 \
+    --speed 0xB4 --torque 0x32 --timeout-ms 500
 ```
 
 ---
