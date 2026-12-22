@@ -15,8 +15,8 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                '..', '..', 'carm_python'))
-from carm import Carm  # noqa: E402
+                                '..', '..', 'arm_control_sdk', 'carm_python'))
+from carm import CArmSingleCol  # noqa: E402
 
 # 镜像关节目标时取反的轴号（对应 gripper_mapping.h 的 kJointMirrorIndices）
 _JOINT_MIRROR_INDICES = (0, 3, 5)
@@ -120,13 +120,13 @@ class CArmTakeoverTeleop:
             pair = self._pairs[i]
             print(f"臂对{i}：主臂 {pc.master_ip} / 从臂 {pc.slave_ip}")
             master_arm_index = 1 if pc.master_ip == pc.slave_ip else 0
-            pair.master = Carm(addr=pc.master_ip, arm_index=master_arm_index, port=8090)
-            pair.slave = Carm(addr=pc.slave_ip, arm_index=0, port=8090)
-            pair.master.on_error(self._on_error)
-            pair.slave.on_error(self._on_error)
+            pair.master = CArmSingleCol(pc.master_ip, 8090, timeout=3,
+                                        arm_index=master_arm_index)
+            pair.slave = CArmSingleCol(pc.slave_ip, 8090, timeout=3, arm_index=0)
+            pair.master.register_error_cbk("takeover_master", self._on_error)
+            pair.slave.register_error_cbk("takeover_slave", self._on_error)
             time.sleep(0.1)  # 避免两个实例同时连接出现端口冲突
-            if not pair.master.set_ready(timeout_ms=3000) or \
-                    not pair.slave.set_ready(timeout_ms=3000):
+            if pair.master.set_ready() < 1 or pair.slave.set_ready() < 1:
                 print(f"臂对{i} 连接失败，请检查 IP")
                 return False
 
@@ -134,9 +134,9 @@ class CArmTakeoverTeleop:
         for pair in self._pairs:
             pair.master_eeff = pair.master.get_eeff_config()
             pair.slave_eeff = pair.slave.get_eeff_config()
-            dof = pair.master.arm_dof
+            dof = int(pair.master.get_config().get("dof", 0))
             if dof <= 0:
-                dof = len(pair.master.joint_pos)
+                dof = len(pair.master.get_joint_pos())
             if dof <= 0:
                 dof = 6
             pair.dof = dof
@@ -151,24 +151,24 @@ class CArmTakeoverTeleop:
         for i, pair in enumerate(self._pairs):
             pc = self._cfg.pairs[i]
             home = [0.0] * pair.dof
-            if not pair.master.move_joint(home, is_sync=True, speed=50):
+            if pair.master.move_joint(home, -1, True) < 1:
                 return False
-            if not pair.slave.move_joint(home, is_sync=True, speed=50):
+            if pair.slave.move_joint(home, -1, True) < 1:
                 return False
 
-            master_has_gripper = pair.master.end_effector_is_connect
-            slave_has_gripper = pair.slave.end_effector_is_connect
+            master_has_gripper = pair.master.get_eeff_connect()
+            slave_has_gripper = pair.slave.get_eeff_connect()
             self._use_gripper = (self._use_gripper and master_has_gripper
                                  and slave_has_gripper
-                                 and pair.master.end_effector_state == 1
-                                 and pair.slave.end_effector_state == 1)
+                                 and pair.master.get_eeff_state() == 1
+                                 and pair.slave.get_eeff_state() == 1)
 
             if master_has_gripper:
-                pair.master.set_gripper(pc.master_gripper_open,
-                                        tau=self._cfg.clamping_force)
+                pair.master.set_eeff([pc.master_gripper_open], [],
+                                     [self._cfg.clamping_force])
             if slave_has_gripper:
-                pair.slave.set_gripper(pc.slave_gripper_open,
-                                       tau=self._cfg.clamping_force)
+                pair.slave.set_eeff([pc.slave_gripper_open], [],
+                                    [self._cfg.clamping_force])
         time.sleep(1)
         return True
 
@@ -179,8 +179,8 @@ class CArmTakeoverTeleop:
         for pair in self._pairs:
             if pair.master is None or pair.slave is None:
                 continue
-            pair.master.stop_task(at_once=True)
-            pair.slave.stop_task(at_once=True)
+            pair.master.task_stop()
+            pair.slave.task_stop()
             pair.master.set_control_mode(1)  # 位置模式
             pair.slave.set_control_mode(1)
             pair.master.disconnect()
@@ -206,10 +206,10 @@ class CArmTakeoverTeleop:
         print("[遥操] 切换到遥操状态：主臂拖动，从臂跟随")
         self._state = self.State.IDLE  # 先置闲，让推理数据流停止路由
         for pair in self._pairs:
-            pair.master.stop_task(at_once=True)
-            pair.slave.stop_task(at_once=True)
-            if not pair.master.set_control_mode(3) or \
-                    not pair.slave.set_control_mode(2):
+            pair.master.task_stop()
+            pair.slave.task_stop()
+            if pair.master.set_control_mode(3) < 1 or \
+                    pair.slave.set_control_mode(2) < 1:
                 print("[遥操] 设置控制模式失败")
                 return False
         self._state = self.State.TELEOP
@@ -223,10 +223,10 @@ class CArmTakeoverTeleop:
         self._stop_teleop_thread()
         print("[推理] 切换到推理状态：模型驱动从臂，主臂镜像跟随")
         for pair in self._pairs:
-            pair.master.stop_task(at_once=True)
-            pair.slave.stop_task(at_once=True)
-            if not pair.master.set_control_mode(2) or \
-                    not pair.slave.set_control_mode(2):
+            pair.master.task_stop()
+            pair.slave.task_stop()
+            if pair.master.set_control_mode(2) < 1 or \
+                    pair.slave.set_control_mode(2) < 1:
                 print("[推理] 设置控制模式失败")
                 return False
         self._state = self.State.INFERENCE
@@ -265,10 +265,10 @@ class CArmTakeoverTeleop:
             return False
         pair = self._pairs[pair_index]
         # Python SDK 的 is_sync 等待无超时，等价于 C++ 的 move_joint + 阻塞等待
-        if not pair.master.move_joint(list(joint_target), is_sync=True, speed=50):
+        if pair.master.move_joint(list(joint_target), -1, True) < 1:
             print(f"[moveJ] 臂对{pair_index} 主臂移动失败")
             return False
-        if not pair.slave.move_joint(list(joint_target), is_sync=True, speed=50):
+        if pair.slave.move_joint(list(joint_target), -1, True) < 1:
             print(f"[moveJ] 臂对{pair_index} 从臂移动失败")
             return False
         return True
@@ -299,40 +299,38 @@ class CArmTakeoverTeleop:
             self._teleop_stop.wait(0.02)
 
     def _route_master_to_slave(self, pair):
-        q = pair.master.joint_pos
+        q = pair.master.get_joint_pos()
         if not q or len(q) < pair.dof:
             return
         end_effector = None
         if self._use_gripper:
             g = map_gripper_position(pair.master_eeff, pair.slave_eeff,
-                                     pair.master.end_effector_pos)
+                                     pair.master.get_eeff_pos())
             if g >= 0.0:
                 end_effector = g
         target = list(q)
         if self._cfg.mirror_control:
             mirror_joint_target(target)
-        pair.slave.track_joint(target, end_effector=end_effector)
+        pair.slave.track_joint(target, eeff_pos=end_effector)
 
     def _route_inference_to_slave(self, pair_index, joint, gripper):
         pair = self._pairs[pair_index]
         end_effector = None
         if self._use_gripper and gripper:
             end_effector = gripper[0]
-        pair.slave.track_joint(list(joint), end_effector=end_effector)
+        pair.slave.track_joint(list(joint), eeff_pos=end_effector)
 
         master_target = list(joint)
         if self._cfg.mirror_control:
             mirror_joint_target(master_target)
-        pair.master.track_joint(master_target, end_effector=None)
+        pair.master.track_joint(master_target, eeff_pos=None)
         return 1
 
     def _note_inference_signal(self):
         self._last_inference_ns = time.monotonic_ns()
 
-    def _on_error(self, info):
+    def _on_error(self, code, msg):
         self._error_flag = True
-        code = info.get("error", 0)
-        msg = info.get("errMsg", "")
         if code == 3001:
             print(f"收到警告, msg = {msg}")
         else:

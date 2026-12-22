@@ -1,6 +1,20 @@
-import rclpy
+"""carm_dual_ros.py —— 人形双臂 CARM SDK 的 ROS1 桥接节点（基于 CArmDualBot）。
+
+把 carm 双臂控制器与 ROS1 生态打通：
+
+- 发布（状态 -> ROS）：left/right_real_joint_state（左右臂实时关节角）、
+  left/right_flange_cart_state（左右法兰位姿）、left/right_arm_state（运行状态）、
+  task_completion（任务完成）、carm_error（错误）。
+- 订阅（ROS -> 控制）：connect / ready / emergency_stop / left_move_joint /
+  right_move_joint / left_move_pose / right_move_pose / left_move_tracking_* /
+  right_move_tracking_* / set_speed_level / set_servo_enable / set_collision_config /
+  left_set_eeff / right_set_eeff / set_control_mode。
+
+用法：python3 carm_dual_ros.py [--ip 10.42.0.101] [--gui]
+加 --gui 启动 Tkinter 手动控制界面；不加则在启动后自动连接并 set_ready。
+"""
 import argparse
-from rclpy.node import Node
+import rospy
 import time
 import threading
 import tkinter as tk
@@ -13,10 +27,9 @@ from std_msgs.msg import String, Bool, Int16MultiArray, Int8, MultiArrayDimensio
 from geometry_msgs.msg import Pose, PoseStamped
 from sensor_msgs.msg import JointState
 
-class DualArmControlNode(Node):
+class DualArmControlNode:
     def __init__(self, ip_addr="10.42.0.101", gui=False):
-        super().__init__('carm_dual_sdk')
-        self.get_logger().info("DualArmControlNode started.")
+        rospy.loginfo("DualArmControlNode started.")
         self.ip_addr = ip_addr
 
         # 初始化 CARM API (将在UI连接时真正实例化)
@@ -61,7 +74,7 @@ class DualArmControlNode(Node):
         # 初始化所有话题
         self.update_topics({k: k for k in list(self.sub_configs.keys()) + list(self.pub_configs.keys())})
 
-        self.get_logger().info("DualArmNode initialized. Waiting for connection command...")
+        rospy.loginfo("DualArmNode initialized. Waiting for connection command...")
         if not self.gui_enabled:
             self.connect_device(ip_addr)
 
@@ -82,65 +95,65 @@ class DualArmControlNode(Node):
     def update_topics(self, topic_names):
         """重启并应用新的话题名称"""
         for sub in self.subs_.values():
-            self.destroy_subscription(sub)
+            sub.unregister()
         for pub in self.pubs_.values():
-            self.destroy_publisher(pub)
+            pub.unregister()
         self.subs_.clear()
         self.pubs_.clear()
 
         for key, (msg_type, cb) in self.sub_configs.items():
             topic_name = topic_names.get(key, key)
-            self.subs_[key] = self.create_subscription(msg_type, topic_name, cb, 10)
+            self.subs_[key] = rospy.Subscriber(topic_name, msg_type, cb, queue_size=10)
 
         for key, msg_type in self.pub_configs.items():
             topic_name = topic_names.get(key, key)
-            self.pubs_[key] = self.create_publisher(msg_type, topic_name, 10)
+            self.pubs_[key] = rospy.Publisher(topic_name, msg_type, queue_size=10)
 
-        self.get_logger().info("Topics have been updated.")
+        rospy.loginfo("Topics have been updated.")
 
     # -------------------- Subscriber Callbacks --------------------
     def connect_cb(self, msg: String):
         if self.carm_ is None: return
         if not msg.data:
             self.carm_.disconnect()
-            self.get_logger().info("connect: disconnect")
+            rospy.loginfo("connect: disconnect")
         else:
             self.carm_.connect(msg.data)
-            self.get_logger().info(f"connect: {msg.data}")
+            rospy.loginfo(f"connect: {msg.data}")
 
     def ready_cb(self, msg: Bool):
         if self.carm_ is None: return
         self.carm_.set_ready()
-        self.get_logger().info("set_ready")
+        rospy.loginfo("set_ready")
 
     def stop_cb(self, msg: Bool):
         if self.carm_ is None: return
         self.carm_.emergency_stop()
-        self.get_logger().info("emergency_stop")
+        rospy.loginfo("emergency_stop")
 
     def move_left_joint_cb(self, msg: JointState):
         if self.carm_ is None: return
         self.carm_.move_left_joint(list(msg.position), desire_time=-1, is_sync=False)
-        self.get_logger().info("move_left_joint")
+        rospy.loginfo("move_left_joint")
 
     def move_right_joint_cb(self, msg: JointState):
         if self.carm_ is None: return
         self.carm_.move_right_joint(list(msg.position), desire_time=-1, is_sync=False)
-        self.get_logger().info("move_right_joint")
+        rospy.loginfo("move_right_joint")
 
     def move_left_pose_cb(self, msg: Pose):
         if self.carm_ is None: return
         cart = [msg.position.x, msg.position.y, msg.position.z,
                 msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w]
         self.carm_.move_left_pose(cart, desire_time=-1, is_sync=False)
-        self.get_logger().info("move_left_pose")
+        rospy.loginfo("move_left_pose")
 
     def move_right_pose_cb(self, msg: Pose):
         if self.carm_ is None: return
         cart = [msg.position.x, msg.position.y, msg.position.z,
                 msg.orientation.x, msg.orientation.y, msg.orientation.z, msg.orientation.w]
         self.carm_.move_right_pose(cart, desire_time=-1, is_sync=False)
-        self.get_logger().info("move_right_pose")
+        rospy.loginfo("move_right_pose")
 
     def move_left_tracking_joint_cb(self, msg: JointState):
         if self.carm_ is None: return
@@ -186,18 +199,18 @@ class DualArmControlNode(Node):
         if self.carm_ is None: return
         if len(msg.data) >= 2:
             ret = self.carm_.set_speed_level(msg.data[0], msg.data[1])
-            self.get_logger().info(f"set_speed_level, ret = {ret}")
+            rospy.loginfo(f"set_speed_level, ret = {ret}")
 
     def set_servo_enable_cb(self, msg: Bool):
         if self.carm_ is None: return
         ret = self.carm_.set_servo_enable(msg.data)
-        self.get_logger().info(f"set_servo_enable, ret = {ret}")
+        rospy.loginfo(f"set_servo_enable, ret = {ret}")
 
     def set_collision_config_cb(self, msg: Int16MultiArray):
         if self.carm_ is None: return
         if len(msg.data) >= 2:
             ret = self.carm_.set_collision_config(bool(msg.data[0]), msg.data[1])
-            self.get_logger().info(f"set_collision_config, ret = {ret}")
+            rospy.loginfo(f"set_collision_config, ret = {ret}")
 
     def set_left_eeff_cb(self, msg: JointState):
         if self.carm_ is None: return
@@ -205,7 +218,7 @@ class DualArmControlNode(Node):
             vel = list(msg.velocity) if msg.velocity else []
             tau = list(msg.effort) if msg.effort else []
             ret = self.carm_.set_left_eeff(list(msg.position), vel, tau)
-            self.get_logger().info(f"set_left_eeff, ret = {ret}")
+            rospy.loginfo(f"set_left_eeff, ret = {ret}")
 
     def set_right_eeff_cb(self, msg: JointState):
         if self.carm_ is None: return
@@ -213,20 +226,20 @@ class DualArmControlNode(Node):
             vel = list(msg.velocity) if msg.velocity else []
             tau = list(msg.effort) if msg.effort else []
             ret = self.carm_.set_right_eeff(list(msg.position), vel, tau)
-            self.get_logger().info(f"set_right_eeff, ret = {ret}")
+            rospy.loginfo(f"set_right_eeff, ret = {ret}")
 
     def set_control_mode_cb(self, msg: Int8):
         if self.carm_ is None: return
         ret = self.carm_.set_control_mode(msg.data)
-        self.get_logger().info(f"set_control_mode, ret = {ret}")
+        rospy.loginfo(f"set_control_mode, ret = {ret}")
 
     # -------------------- Carm Callbacks & Publishers --------------------
     def _make_joint_msg(self, t: float, p: list, v: list, a: list,
                         frame_id: str, arm_prefix: str,
                         eeff_state: int, eeff_pos: list, eeff_vel: list, eeff_tau: list):
-        now = self.get_clock().now()
+        now = rospy.Time.now()
         joint_msg = JointState()
-        joint_msg.header.stamp = now.to_msg()
+        joint_msg.header.stamp = now
         joint_msg.header.frame_id = frame_id
 
         for i in range(len(p)):
@@ -244,10 +257,10 @@ class DualArmControlNode(Node):
         return joint_msg
 
     def _publish_pose(self, pub_key: str, t: float, pose: list, frame_id: str):
-        now = self.get_clock().now()
+        now = rospy.Time.now()
         if pose and len(pose) >= 7:
             pose_msg = PoseStamped()
-            pose_msg.header.stamp = now.to_msg()
+            pose_msg.header.stamp = now
             pose_msg.header.frame_id = frame_id
             pose_msg.pose.position.x = float(pose[0])
             pose_msg.pose.position.y = float(pose[1])
@@ -336,7 +349,7 @@ class DualCarMGUI:
     def __init__(self, node):
         self.node = node
         self.root = tk.Tk()
-        self.root.title("CARM Dual ROS 2 操作界面")
+        self.root.title("CARM Dual ROS 操作界面")
         self.root.geometry("850x600")
 
         # IP 连接区
@@ -358,7 +371,7 @@ class DualCarMGUI:
         self.check_status()
 
         # 话题配置区
-        topics_frame = ttk.LabelFrame(self.root, text="ROS 2 话题配置 (修改后点击下方重启)")
+        topics_frame = ttk.LabelFrame(self.root, text="ROS 话题配置 (修改后点击下方重启)")
         topics_frame.pack(fill="both", expand=True, padx=10, pady=5)
 
         canvas = tk.Canvas(topics_frame)
@@ -400,17 +413,17 @@ class DualCarMGUI:
 
     def connect(self):
         ip = self.ip_entry.get()
-        self.node.get_logger().info(f"UI trying to connect: {ip} ...")
+        rospy.loginfo(f"UI trying to connect: {ip} ...")
 
         self.node.connect_device(ip)
 
-        self.node.get_logger().info(f"UI connect finished: {ip}")
+        rospy.loginfo(f"UI connect finished: {ip}")
 
     def disconnect(self):
-        self.node.get_logger().info("UI trying to disconnect ...")
+        rospy.loginfo("UI trying to disconnect ...")
         if self.node.carm_ is not None:
             self.node.carm_.disconnect()
-        self.node.get_logger().info("UI disconnect finished")
+        rospy.loginfo("UI disconnect finished")
 
     def restart_topics(self):
         new_topics = {k: v.get().strip() for k, v in self.topic_entries.items() if v.get().strip()}
@@ -430,17 +443,16 @@ def main(args=None):
     parser.add_argument("--gui", action="store_true", help="start the Tkinter control interface")
     parser.add_argument("--ip", default="10.42.0.101", help="initial robot IP address")
     parsed, ros_args = parser.parse_known_args(args)
-    rclpy.init(args=ros_args)
+    rospy.init_node("carm_dual_sdk", argv=ros_args)
     node = DualArmControlNode(parsed.ip, gui=parsed.gui)
     if parsed.gui:
-        spin_thread = threading.Thread(target=rclpy.spin, args=(node,), daemon=True)
+        spin_thread = threading.Thread(target=rospy.spin, daemon=True)
         spin_thread.start()
         gui = DualCarMGUI(node)
         gui.root.mainloop()
     else:
-        rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+        rospy.spin()
+    rospy.signal_shutdown("node stopped")
 
 if __name__ == '__main__':
     main()

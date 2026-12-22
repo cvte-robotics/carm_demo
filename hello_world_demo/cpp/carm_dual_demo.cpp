@@ -424,6 +424,98 @@ void movePvtWithPose() {
     carm_->move_left_pose_traj(waypoints_2, {0, 0.05, 0.06, 0.08, 0.04, 0.02, 0.03, 0}, time_1);
 }
 
+/**
+ * @brief 设置/获取左右臂臂型角（仅拟人臂 7 自由度运动学支持）
+ */
+void setArmAngle() {
+    double angle;
+    printf("请输入目标臂型角(rad): \n");
+    std::cin >> angle;
+    int ret = carm_->set_left_arm_angle(angle);
+    ret += carm_->set_right_arm_angle(angle);
+    printf("set_arm_angle(left+right), ret = %d\n", ret);
+}
+
+void getArmAngle() {
+    double la = 0.0, ra = 0.0;
+    int ret = carm_->get_left_arm_angle(la);
+    ret += carm_->get_right_arm_angle(ra);
+    printf("get_arm_angle, ret = %d, left = %f, right = %f\n", ret, la, ra);
+}
+
+/**
+ * @brief 设置/获取左右臂 MIT 运动参数
+ */
+void setMotionParams() {
+    int dof = carm_->get_left_config().dof;
+    std::vector<double> kp(dof, 50.0), kd(dof, 5.0);
+    std::vector<double> lkp, lkd, rkp, rkd;
+    int ret = carm_->set_left_motion_params(kp, kd, lkp, lkd);
+    ret += carm_->set_right_motion_params(kp, kd, rkp, rkd);
+    printf("set_motion_params(left+right), ret = %d\n", ret);
+}
+
+void getMotionParams() {
+    std::vector<double> lkp, lkd, rkp, rkd;
+    int ret = carm_->get_left_motion_params(lkp, lkd);
+    ret += carm_->get_right_motion_params(rkp, rkd);
+    printf("get_motion_params, ret = %d, left_kp = %zu, right_kp = %zu\n",
+           ret, lkp.size(), rkp.size());
+}
+
+/**
+ * @brief 左右臂工具零位标定
+ */
+void toolMarkZero() {
+    int ret = carm_->left_tool_mark_zero();
+    ret += carm_->right_tool_mark_zero();
+    printf("tool_mark_zero(left+right), ret = %d\n", ret);
+}
+
+/**
+ * @brief 开启/关闭调试（仿真）模式
+ */
+void setDebug() {
+    bool flag;
+    printf("请输入调试模式： 0 关闭 1 开启\n");
+    std::cin >> flag;
+    int ret = carm_->set_debug(flag);
+    printf("set_debug, ret = %d\n", ret);
+}
+
+/**
+ * @brief 停止当前任务
+ */
+void taskStop() {
+    int ret = carm_->task_stop();
+    printf("task_stop, ret = %d\n", ret);
+}
+
+/**
+ * @brief 单独使能左/右臂伺服
+ */
+void setServoEnableLeftRight() {
+    int flag;
+    printf("请输入伺服控制： 0 失能 1 使能\n");
+    std::cin >> flag;
+    int ret = carm_->set_left_servo_enable(flag);
+    ret += carm_->set_right_servo_enable(flag);
+    printf("set_left/right_servo_enable, ret = %d\n", ret);
+}
+
+/**
+ * @brief 单独设置左/右臂碰撞检测
+ */
+void setCollisionConfigLeftRight() {
+    bool flag;
+    int sensitivity_level = 0;
+    printf("请输入是否使能碰撞检测： 0 关闭 1 使能\n");
+    std::cin >> flag;
+    int ret = carm_->set_left_collision_config(flag, sensitivity_level);
+    ret += carm_->set_right_collision_config(flag, sensitivity_level);
+    printf("set_left/right_collision_config, ret = %d\n", ret);
+}
+
 // 服务器的IP地址和端口号
 int main(int argc, char* argv[]) {
     struct sigaction sa;
@@ -461,7 +553,16 @@ int main(int argc, char* argv[]) {
                                                           {"ik", &inverseKineTest},
                                                           {"fk", &forwardKineTest},
                                                           {"pvtj", &movePvtWithJoint},
-                                                          {"pvtp", &movePvtWithPose}};
+                                                          {"pvtp", &movePvtWithPose},
+                                                          {"saa", &setArmAngle},
+                                                          {"gaa", &getArmAngle},
+                                                          {"smp", &setMotionParams},
+                                                          {"gmp", &getMotionParams},
+                                                          {"tmz", &toolMarkZero},
+                                                          {"sd", &setDebug},
+                                                          {"ts", &taskStop},
+                                                          {"selr", &setServoEnableLeftRight},
+                                                          {"cclr", &setCollisionConfigLeftRight}};
     while (std::cin >> cmd) {
         try {
             if (cmd == "q")

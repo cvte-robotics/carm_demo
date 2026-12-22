@@ -1,3 +1,16 @@
+"""carm_ros2.py —— 六轴单臂 CARM SDK 的 ROS2 桥接节点（基于 CArmSingleCol）。
+
+把 carm 控制器与 ROS2 生态打通：
+
+- 发布（状态 -> ROS2）：real_joint_state（实时关节角）、flange_cart_state（法兰位姿）、
+  arm_state（运行状态）、task_completion（任务完成）、carm_error（错误）。
+- 订阅（ROS2 -> 控制）：connect / ready / emergency_stop / move_joint / move_pose /
+  move_line_joint / move_line_pose / move_tracking_joint / move_tracking_pose /
+  set_speed_level / set_servo_enable / set_collision_config / set_eeff / set_control_mode。
+
+用法：python3 carm_ros2.py [--ip 10.42.0.101] [--arm_index 0] [--gui]
+加 --gui 启动 Tkinter 手动控制界面；不加则在启动后自动连接并 set_ready。
+"""
 import rclpy
 import argparse
 from rclpy.node import Node

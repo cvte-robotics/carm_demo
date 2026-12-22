@@ -44,7 +44,7 @@ constexpr double kGripperForce = 1.0;  // 从臂夹爪跟随力（Nm）
 
 // 从臂 6 轴 MIT 跟随增益（>0），逐关节可调；自由度不足时截断、多余补 0
 const std::vector<double> kSlaveKp = {80.0, 80.0, 80.0, 50.0, 50.0, 50.0};
-const std::vector<double> kSlaveKd = {5.0, 5.0, 5.0, 1.0, 1.0, 1.0};
+const std::vector<double> kSlaveKd = {5.0, 5.0, 5.0, 1.0, 0.2, 0.2};
 
 // 底层运行模式枚举（与 low_set_robot_mode 文档一致）
 constexpr int kModeMit = 2;
@@ -216,7 +216,8 @@ int main(int argc, char* argv[]) {
             usleep(200000);
         }
 
-        std::cout << "主臂拖动、从臂跟随中（" << frequency << " Hz）。按 Ctrl+C 退出。" << std::endl;
+        std::cout << "主臂拖动、从臂跟随中（" << frequency << " Hz）。按 Ctrl+C 退出。"
+                  << std::endl;
 
         carm::RobotLowData mdata, sdata;
         usleep(200000);

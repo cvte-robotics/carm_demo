@@ -42,6 +42,9 @@ constexpr int kModePosition = 1;
 constexpr int kModeMit = 2;
 constexpr int kModeDrag = 3;
 constexpr double GRIPPER_FORCE = 20.0;  //从臂夹爪跟随力（N）
+// 从臂 6 轴 MIT 跟随增益（>0），逐关节可调；自由度不足时截断、多余补 0
+const std::vector<double> kSlaveKp = {80.0, 80.0, 80.0, 50.0, 50.0, 50.0};
+const std::vector<double> kSlaveKd = {5.0, 5.0, 5.0, 1.0, 0.2, 0.2};
 
 volatile std::sig_atomic_t g_running = 1;
 
@@ -162,6 +165,10 @@ int main(int argc, char* argv[]) {
                         std::vector<double>,
                         std::vector<double>) { latest_eeff = std::move(eeff_pos); });
         }
+
+        std::vector<double> out_kp, out_kd;
+        slave.set_motion_params(kSlaveKp, kSlaveKd, out_kp, out_kd);
+
         master.register_joint_cbk([&](double,
                                       std::vector<double> joint_pos,
                                       std::vector<double>,

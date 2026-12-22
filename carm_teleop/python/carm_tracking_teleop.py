@@ -12,7 +12,7 @@
 对应 C++ 的 carm_tracking_teleop.cpp，使用 CArmSingleCol 类。
 
 用法:
-    python3 tracking_teleop.py -i 10.42.0.102 -s 10.42.0.101
+    python3 carm_tracking_teleop.py -i 10.42.0.102 -s 10.42.0.101
 """
 import argparse
 import os
@@ -29,6 +29,10 @@ MODE_MIT = 2
 MODE_DRAG = 3
 GRIPPER_FORCE = 20.0       # 从臂夹爪跟随力（N）
 
+# 从臂 6 轴 MIT 跟随增益（>0），逐关节可调；自由度不足时截断、多余补 0
+KP_SLAVE = [80.0, 80.0, 80.0, 50.0, 50.0, 50.0]
+KD_SLAVE = [5.0, 5.0, 5.0, 1.0, 0.2, 0.2]
+
 _ctrl_c = False
 
 
@@ -39,7 +43,7 @@ def _signal_handler(sig, frame):
 
 
 signal.signal(signal.SIGINT, _signal_handler)
-
+signal.signal(signal.SIGTERM, _signal_handler)
 
 def connect_arm(ip, arm_index):
     """连接单只臂，返回 CArmSingleCol 实例（失败返回 None）。"""
@@ -151,6 +155,7 @@ def main():
     # 把发送函数注册到更新回调里
     if use_gripper:
         master.register_eeff_cbk(on_master_eeff)
+    slave.set_motion_params(KP_SLAVE, KD_SLAVE)
     master.register_joint_cbk(on_master_joint)
 
     print("主臂拖动、从臂跟随中（回调驱动）。按 Ctrl+C 退出。")

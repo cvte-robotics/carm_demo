@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-carm_py_dual_demo.py —— 人形双臂 SDK 完整示例（基于 CArmDualBot）。
+carm_dual_demo.py —— 人形双臂 SDK 完整示例（基于 CArmDualBot）。
 
 对齐 carm.py 中 CArmDualBot 的全部接口，覆盖连接、控制、状态查询、
 运动指令、夹爪/末端执行器、灵巧手、轨迹运动、运动学、示教、回调等。
 """
 
+import argparse
+import math
 import time
 from typing import List
 
@@ -256,6 +258,98 @@ def set_collision_config(enable_flag: bool = True, sensitivity_level: int = 0) -
     print(f"set_collision_config, ret = {ret}")
     return ret
 
+# ==================== 臂型角 / MIT 参数 / 标定 / 调试 ====================
+
+def set_left_arm_angle(arm_angle: float) -> int:
+    ret = carm_.set_left_arm_angle(arm_angle)
+    print(f"set_left_arm_angle, ret = {ret}")
+    return ret
+
+def set_right_arm_angle(arm_angle: float) -> int:
+    ret = carm_.set_right_arm_angle(arm_angle)
+    print(f"set_right_arm_angle, ret = {ret}")
+    return ret
+
+def get_left_arm_angle() -> float:
+    out: List[float] = []
+    ret = carm_.get_left_arm_angle(out)
+    print(f"get_left_arm_angle, ret = {ret}, arm_angle = {out}")
+    return out[0] if out else 0.0
+
+def get_right_arm_angle() -> float:
+    out: List[float] = []
+    ret = carm_.get_right_arm_angle(out)
+    print(f"get_right_arm_angle, ret = {ret}, arm_angle = {out}")
+    return out[0] if out else 0.0
+
+def set_left_motion_params(kp: list, kd: list) -> int:
+    out_kp: List[float] = []
+    out_kd: List[float] = []
+    ret = carm_.set_left_motion_params(kp, kd, out_kp, out_kd)
+    print(f"set_left_motion_params, ret = {ret}, kp = {out_kp}, kd = {out_kd}")
+    return ret
+
+def set_right_motion_params(kp: list, kd: list) -> int:
+    out_kp: List[float] = []
+    out_kd: List[float] = []
+    ret = carm_.set_right_motion_params(kp, kd, out_kp, out_kd)
+    print(f"set_right_motion_params, ret = {ret}, kp = {out_kp}, kd = {out_kd}")
+    return ret
+
+def get_left_motion_params() -> int:
+    out_kp: List[float] = []
+    out_kd: List[float] = []
+    ret = carm_.get_left_motion_params(out_kp, out_kd)
+    print(f"get_left_motion_params, ret = {ret}, kp = {out_kp}, kd = {out_kd}")
+    return ret
+
+def get_right_motion_params() -> int:
+    out_kp: List[float] = []
+    out_kd: List[float] = []
+    ret = carm_.get_right_motion_params(out_kp, out_kd)
+    print(f"get_right_motion_params, ret = {ret}, kp = {out_kp}, kd = {out_kd}")
+    return ret
+
+def left_tool_mark_zero() -> int:
+    ret = carm_.left_tool_mark_zero()
+    print(f"left_tool_mark_zero, ret = {ret}")
+    return ret
+
+def right_tool_mark_zero() -> int:
+    ret = carm_.right_tool_mark_zero()
+    print(f"right_tool_mark_zero, ret = {ret}")
+    return ret
+
+def set_debug(flag: bool) -> int:
+    ret = carm_.set_debug(flag)
+    print(f"set_debug, ret = {ret}")
+    return ret
+
+def task_stop() -> int:
+    ret = carm_.task_stop()
+    print(f"task_stop, ret = {ret}")
+    return ret
+
+def set_left_servo_enable(enable: bool) -> int:
+    ret = carm_.set_left_servo_enable(enable)
+    print(f"set_left_servo_enable, ret = {ret}")
+    return ret
+
+def set_right_servo_enable(enable: bool) -> int:
+    ret = carm_.set_right_servo_enable(enable)
+    print(f"set_right_servo_enable, ret = {ret}")
+    return ret
+
+def set_left_collision_config(enable_flag: bool = True, sensitivity_level: int = 0) -> int:
+    ret = carm_.set_left_collision_config(enable_flag, sensitivity_level)
+    print(f"set_left_collision_config, ret = {ret}")
+    return ret
+
+def set_right_collision_config(enable_flag: bool = True, sensitivity_level: int = 0) -> int:
+    ret = carm_.set_right_collision_config(enable_flag, sensitivity_level)
+    print(f"set_right_collision_config, ret = {ret}")
+    return ret
+
 # ==================== 示教相关 ====================
 
 def trajectory_teach_left(off_on: bool, name: str) -> int:
@@ -342,17 +436,17 @@ def on_task_completion(task_key: str):
     print("task_completion: ", task_key)
 
 def release_callbacks():
-    carm_.release_left_joint_cbk("joint_l")
-    carm_.release_left_pose_cbk("pose_l")
-    carm_.release_left_plan_joint_cbk("plan_joint_l")
-    carm_.release_left_plan_pose_cbk("plan_pose_l")
-    carm_.release_left_external_force_cbk("ext_force_l")
+    carm_.release_left_joint_cbk()
+    carm_.release_left_pose_cbk()
+    carm_.release_left_plan_joint_cbk()
+    carm_.release_left_plan_pose_cbk()
+    carm_.release_left_external_force_cbk()
 
-    carm_.release_right_joint_cbk("joint_r")
-    carm_.release_right_pose_cbk("pose_r")
-    carm_.release_right_plan_joint_cbk("plan_joint_r")
-    carm_.release_right_plan_pose_cbk("plan_pose_r")
-    carm_.release_right_external_force_cbk("ext_force_r")
+    carm_.release_right_joint_cbk()
+    carm_.release_right_pose_cbk()
+    carm_.release_right_plan_joint_cbk()
+    carm_.release_right_plan_pose_cbk()
+    carm_.release_right_external_force_cbk()
 
     carm_.release_error_cbk("onCarmError")
     carm_.release_completion_cbk("task_completion")
@@ -361,24 +455,28 @@ def release_callbacks():
 # ==================== main ====================
 
 if __name__ == '__main__':
-    # carm_ = CArmDualBot("127.0.0.1")
-    carm_ = CArmDualBot("10.42.0.101")
+    parser = argparse.ArgumentParser(description="人形双臂 SDK 完整示例")
+    parser.add_argument("--ip", default="10.42.0.101", help="控制器 IP 地址")
+    parser.add_argument("--port", type=int, default=8090, help="控制器端口")
+    args = parser.parse_args()
+
+    carm_ = CArmDualBot(args.ip, args.port)
     time.sleep(1)
 
     print("开始广播机器状态话题")
     carm_.register_error_cbk("onCarmError", on_carm_error)
     carm_.register_completion_cbk("task_completion", on_task_completion)
 
-    carm_.register_left_joint_cbk("joint_l", joint_publisher)
-    carm_.register_right_joint_cbk("joint_r", joint_publisher)
-    carm_.register_left_pose_cbk("pose_l", pose_publisher)
-    carm_.register_right_pose_cbk("pose_r", pose_publisher)
-    carm_.register_left_plan_joint_cbk("plan_joint_l", plan_publisher)
-    carm_.register_right_plan_joint_cbk("plan_joint_r", plan_publisher)
-    carm_.register_left_plan_pose_cbk("plan_pose_l", plan_pose_publisher)
-    carm_.register_right_plan_pose_cbk("plan_pose_r", plan_pose_publisher)
-    carm_.register_left_external_force_cbk("ext_force_l", external_publisher)
-    carm_.register_right_external_force_cbk("ext_force_r", external_publisher)
+    carm_.register_left_joint_cbk(joint_publisher)
+    carm_.register_right_joint_cbk(joint_publisher)
+    carm_.register_left_pose_cbk(pose_publisher)
+    carm_.register_right_pose_cbk(pose_publisher)
+    carm_.register_left_plan_joint_cbk(plan_publisher)
+    carm_.register_right_plan_joint_cbk(plan_publisher)
+    carm_.register_left_plan_pose_cbk(plan_pose_publisher)
+    carm_.register_right_plan_pose_cbk(plan_pose_publisher)
+    carm_.register_left_external_force_cbk(external_publisher)
+    carm_.register_right_external_force_cbk(external_publisher)
 
     print("链接完毕，使能机械臂")
     carm_.set_ready()
@@ -386,6 +484,31 @@ if __name__ == '__main__':
 
     joint_ = [0, 0, 0, 0, 0, 0, 0]
     print("移动到安全位置")
+    carm_.move_left_joint(joint_)
+    carm_.move_right_joint(joint_)
+    time.sleep(1)
+
+    # ==================== 简单测试动作：3 关节 ±90° ====================
+    half_pi = math.pi / 2  # 90°
+    joint_90 = [0.0, 0.0, half_pi, 0.0, 0.0, 0.0, 0.0]
+    joint_neg90 = [0.0, 0.0, -half_pi, 0.0, 0.0, 0.0, 0.0]
+
+    print("测试动作：左右臂 3 关节转到 +90°")
+    carm_.move_left_joint(joint_90)
+    carm_.move_right_joint(joint_90)
+    time.sleep(1)
+
+    print("测试动作：左右臂回到零位")
+    carm_.move_left_joint(joint_)
+    carm_.move_right_joint(joint_)
+    time.sleep(1)
+
+    print("测试动作：左右臂 3 关节转到 -90°")
+    carm_.move_left_joint(joint_neg90)
+    carm_.move_right_joint(joint_neg90)
+    time.sleep(1)
+
+    print("测试动作：左右臂回到零位")
     carm_.move_left_joint(joint_)
     carm_.move_right_joint(joint_)
     time.sleep(1)

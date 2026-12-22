@@ -9,6 +9,7 @@
 - [arm\_control\_sdk软件安装与使用指南](#arm_control_sdk软件安装与使用指南)
   - [目录](#目录)
   - [简介](#简介)
+  - [Demo 示例目录](#demo-示例目录)
   - [库相关依赖](#库相关依赖)
   - [C++库声明与使用](#c库声明与使用)
     - [C++库结构](#c库结构)
@@ -19,8 +20,10 @@
     - [运行C++入门例程](#运行c入门例程)
     - [C++库接口说明](#c库接口说明)
   - [Python库安装与使用](#python库安装与使用)
-    - [如何编译安装卸载环境](#如何编译安装卸载环境)
+    - [安装与卸载](#安装与卸载)
+    - [carm接口说明](#carm接口说明)
     - [PythonDemo运行](#pythondemo运行)
+  - [low_mode底层控制示例](#low_mode底层控制示例)
   - [ROS环境的使用](#ros环境的使用)
     - [Python ROS节点](#python-ros节点)
     - [C++的ROS编译和节点运行](#c的ros编译和节点运行)
@@ -60,8 +63,27 @@ Python接口统一使用纯 Python 实现的 `carm` 包（`pip install carm`）�
 + arm_control_sdk.zip：SDK包，包含C++库和Python库，C++无需安装只需声明，python请参考[Python库安装与使用](##Python库安装与使用)
 + carm_ros：ros1消息包，暴露了部分C++库接口为话题， [详细接口含义见ros话题说明](##ROS环境的使用)
 + carm_ros2：ros2消息包，暴露了部分C++库接口为话题， [详细接口含义见ros话题说明](##ROS环境的使用)
-+ cpp_test_demo：C++基础调用示例，基础指令运行测试单元， [详细指令见C++指令说明](##C++库安装与使用)
-+ python：Python示例目录，包含 `carm` 单臂/双臂主流程示例及 ROS 1 / ROS 2 节点封装
++ hello_world_demo：单臂 / 双臂基础调用示例（完整接口 + Low Mode 底层控制），[详见 hello_world_demo/README](hello_world_demo/README.md)
++ carm_teleop：单臂摇操作 / 遥操作跟随示例，[详见 carm_teleop/README](carm_teleop/README.md)
++ A3_takeover_teleop：双臂 / 四臂接管遥操作示例，[详见 A3_takeover_teleop/README](A3_takeover_teleop/README.md)
++ pass_through：EtherCAT 透传示例，[详见 pass_through/README](pass_through/README.md)
++ other：PLC 交互、数据可视化、TCP 测试等辅助脚本，[详见 other/README](other/README.md)
+
+### Demo 示例目录
+
+每个 Demo 目录内 C++ 与 Python 文件一一对应，并附独立 README（含用途说明、目录结构、启动命令与程序思路）：
+
+```plaintext
+arm_control_api/
+├── hello_world_demo/     # 入门：单臂/双臂完整接口 + Low Mode 底层控制
+├── carm_teleop/      # 单臂摇操作 / 遥操作跟随（主从臂）
+├── A3_takeover_teleop/   # 双臂 / 四臂接管遥操作
+├── pass_through/         # EtherCAT 透传
+├── other/                # 辅助脚本（PLC、可视化、TCP 测试）
+├── arm_control_sdk/      # SDK 包
+├── carm_ros/             # ROS1 消息包
+└── carm_ros2/            # ROS2 消息包
+```
 
 ## 库相关依赖
 
@@ -149,9 +171,9 @@ Windows 下为预先编译好的库，Windows 下编译配置为 Debug，X64，X
 
 ### 编译C++Demo
 
-C++的使用用例在arm_control_api/cpp_test_demo中，下面是主要功能和用法介绍
+C++的使用用例在 [hello_world_demo/cpp](hello_world_demo/README.md) 中，下面是主要功能和用法介绍
 
-+ 该例程主要通过简化的界面输入指令，来执行一些示例的函数映射表可见于test_carm_api.cpp最后。
++ 该例程主要通过简化的界面输入指令，来执行一些示例的函数映射表可见于 carm_demo.cpp 末尾。
 + 基础指令用于快速测试机器人的接口性能，能够快速利用api搭建测试场景。
 + 使用方法：先输入指令然后回车，按照得到的提示来输入参数再回车，部分接口已经有参数，可以手动更改。
 + 实现自己的函数是可仿照该接口调用形式。
@@ -159,7 +181,7 @@ C++的使用用例在arm_control_api/cpp_test_demo中，下面是主要功能和
 编译例程：
 
 ```plaintext
-cd ./cpp_test_demo
+cd ./hello_world_demo/cpp
 mkdir build && cd build
 cmake ..
 make
@@ -398,40 +420,81 @@ Python SDK 统一使用 `carm` 包（纯 Python 实现，基于 WebSocket 协议
 
 ### PythonDemo运行
 
-python 示例中包括：
+python 示例按 Demo 目录组织，C++ 与 Python 一一对应，详细说明见各目录 README：
 
-+ `carm_demo.py`：`CArmSingleCol` 六轴单臂主流程示例（推荐优先参考）
-+ `carm_dual_bot_demo.py`：`CArmDualBot` 七轴人形双臂主流程示例
-+ `carm_ros.py` / `carm_ros2.py`：基于 `CArmSingleCol` 的单臂 ROS 1 / ROS 2 话题封装节点
-+ `carm_dual_ros.py` / `carm_dual_ros2.py`：基于 `CArmDualBot` 的双臂 ROS 1 / ROS 2 话题封装节点
-+ `carm_bot_demo.py`：单臂图形界面示例
-+ `ecat2can_passthrough_hand.py`：EtherCAT-CAN 转接板灵巧手控制示例（单臂/人形双臂）
-+ `ecat_passthrough_hand.py`：基于 SDK 新增接口
-  `CArmDualBot.set_left/right_ecat_raw_passthrough_data` 的 Tuoyuan LinkerHand O6
-  灵巧手 ECAT RAW 透传示例（人形双臂，`--arm-index 0` 左手 / `1` 右手）。
-  默认执行全部张开、握住、竖大拇指三个整体动作，也可用于原始透传测试
++ `hello_world_demo/python/`：`carm_demo.py`（六轴单臂）、`carm_dual_demo.py`（七轴人形双臂）、
+  `low_mode_demo.py` / `dual_low_mode_demo.py`（Low Mode 底层控制）
++ `carm_teleop/python/`：`carm_tracking_teleop.py`（高层跟随）、`carm_low_teleop.py`（底层 MIT 跟随）
++ `A3_takeover_teleop/python/`：`demo_takeover_dual.py` / `demo_takeover_4arm.py`（接管遥操作）
++ `pass_through/`：`ecat2can_passthrough_hand.py`、`ecat2can_passthrough.py`、`ecat_passthrough_hand.py`
++ ROS 1 / ROS 2 话题封装节点见 [ROS环境的使用](#ROS环境的使用)
 
-推荐先运行单臂示例：
+推荐先运行单臂入门示例：
 
 ```plaintext
-python3 ./python/carm_demo.py
+python3 ./hello_world_demo/python/carm_demo.py
 ```
 
 Tuoyuan LinkerHand O6 灵巧手 ECAT RAW 透传运动示例（依次执行全部张开、握住、竖大拇指）：
 
 ```plaintext
-python3 ./python/ecat_passthrough_hand.py pose \
+python3 ./pass_through/ecat_passthrough_hand.py pose \
     --host 10.42.0.101 --port 8090 --arm-index 0
 ```
 
 原始透传测试：
 
 ```plaintext
-python3 ./python/ecat_passthrough_hand.py roundtrip \
+python3 ./pass_through/ecat_passthrough_hand.py roundtrip \
     --host 10.42.0.101 --port 8090 --arm-index 0 \
     --positions 0x80 0x80 0x80 0x80 0x80 0x80 \
     --speed 0xB4 --torque 0x32 --timeout-ms 500
 ```
+
+---
+
+## low_mode底层控制示例
+
+`low_mode` 是伺服级底层透传模式，调用方负责轨迹规划、控制周期和安全保护。示例位于
+[hello_world_demo](hello_world_demo/README.md)，单臂 / 双臂、C++ / Python 一一对应：
+
++ C++：`hello_world_demo/cpp/low_mode_demo.cpp`（单臂）、`hello_world_demo/cpp/dual_low_mode_demo.cpp`（双臂）
++ Python：`hello_world_demo/python/low_mode_demo.py`（单臂）、`hello_world_demo/python/dual_low_mode_demo.py`（双臂）
+
+每个示例提供 `pv` / `mit` / `drag` / `pf` 四种底层控制，外加 `kine`（底层运动学查询）和
+`eeff`（末端执行器）两个附加示例，对应接口如下：
+
+| 控制函数 | 模式值 | 调用接口 | 示例行为 |
+| --- | ---: | --- | --- |
+| `pv_control` | 1 | `low_pv_command` | PV 位置/速度控制，往返轨迹 |
+| `mit_control` | 2 | `low_mit_command` | 动力学前馈 + MIT 参数，往返轨迹 |
+| `drag_control` | 3 | `low_current_command` | 实时重力补偿，可手动拖动 |
+| `pf_control` | 4 | `low_pf_command` | 位置/力矩混合控制，往返轨迹 |
+
+每个控制函数独立走一遍：进入 Low Mode → 复位/使能 → 回到起点 → 执行控制 →
+退出 Low Mode → 急停。
+
+C++ 编译与运行：
+
+```bash
+source arm_control_sdk/setup.bash
+cmake -S hello_world_demo/cpp -B hello_world_demo/cpp/build
+cmake --build hello_world_demo/cpp/build -j
+./hello_world_demo/cpp/build/low_mode_demo 10.42.0.101 pv --run
+./hello_world_demo/cpp/build/low_mode_demo 10.42.0.101 mit --run
+./hello_world_demo/cpp/build/dual_low_mode_demo 10.42.0.101 pv --run
+```
+
+Python 运行：
+
+```bash
+python3 ./hello_world_demo/python/low_mode_demo.py pv --ip 10.42.0.101 --run
+python3 ./hello_world_demo/python/dual_low_mode_demo.py pv --ip 10.42.0.101 --run
+```
+
+> 安全提示：机械臂无抱闸，示例全程不下使能，避免失能后下坠；运行前必须确认工作空间内
+> 无人、急停可用，并显式传入 `--run` 才驱动机械臂。目标位置（`MOTION_TARGET`）、MIT 增益
+> （`MIT_KP_*` / `MIT_KD_*`）与控制周期等常量在源码文件开头，按现场实际修改。
 
 ---
 

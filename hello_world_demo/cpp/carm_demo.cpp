@@ -357,7 +357,7 @@ void setEndEffector() {
     std::cin >> input_pos;
     printf("请输入夹抓扭矩(0-20N): \n");
     std::cin >> input_tau;
-    int ret = carm_->set_eeff({input_pos}, {}, {input_tau});
+    int ret = carm_->set_eeff({input_pos}, {0.0}, {input_tau});
     printf("set_eeff, ret = %d, input_pos = %f, input_tau = %f\n", ret, input_pos, input_tau);
 }
 
@@ -404,6 +404,68 @@ void movePvtWithPose() {
     carm_->move_pose_traj(quat_pose, {0, 0.04, 0.08, 0.0}, time_1);
 }
 
+/**
+ * @brief 设置/获取臂型角（仅拟人臂 7 自由度运动学支持）
+ */
+void setArmAngle() {
+    double angle;
+    printf("请输入目标臂型角(rad): \n");
+    std::cin >> angle;
+    int ret = carm_->set_arm_angle(angle);
+    printf("set_arm_angle, ret = %d\n", ret);
+}
+
+void getArmAngle() {
+    double angle = 0.0;
+    int ret = carm_->get_arm_angle(angle);
+    printf("get_arm_angle, ret = %d, angle = %f\n", ret, angle);
+}
+
+/**
+ * @brief 设置/获取 MIT 运动参数（刚度/阻尼）
+ */
+void setMotionParams() {
+    int dof = carm_->get_config().dof;
+    std::vector<double> kp(dof, 50.0), kd(dof, 5.0);
+    std::vector<double> out_kp, out_kd;
+    int ret = carm_->set_motion_params(kp, kd, out_kp, out_kd);
+    printf("set_motion_params, ret = %d, out_kp = %zu, out_kd = %zu\n",
+           ret, out_kp.size(), out_kd.size());
+}
+
+void getMotionParams() {
+    std::vector<double> kp, kd;
+    int ret = carm_->get_motion_params(kp, kd);
+    printf("get_motion_params, ret = %d, kp = %zu, kd = %zu\n", ret, kp.size(), kd.size());
+}
+
+/**
+ * @brief 工具零位标定
+ */
+void toolMarkZero() {
+    int ret = carm_->tool_mark_zero();
+    printf("tool_mark_zero, ret = %d\n", ret);
+}
+
+/**
+ * @brief 开启/关闭调试（仿真）模式
+ */
+void setDebug() {
+    bool flag;
+    printf("请输入调试模式： 0 关闭 1 开启\n");
+    std::cin >> flag;
+    int ret = carm_->set_debug(flag);
+    printf("set_debug, ret = %d\n", ret);
+}
+
+/**
+ * @brief 停止当前任务
+ */
+void taskStop() {
+    int ret = carm_->task_stop();
+    printf("task_stop, ret = %d\n", ret);
+}
+
 // 服务器的IP地址和端口号
 int main(int argc, char* argv[]) {
     struct sigaction sa;
@@ -443,7 +505,14 @@ int main(int argc, char* argv[]) {
                                                           {"ik", &inverseKineTest},
                                                           {"fk", &forwardKineTest},
                                                           {"pvtj", &movePvtWithJoint},
-                                                          {"pvtp", &movePvtWithPose}};
+                                                          {"pvtp", &movePvtWithPose},
+                                                          {"saa", &setArmAngle},
+                                                          {"gaa", &getArmAngle},
+                                                          {"smp", &setMotionParams},
+                                                          {"gmp", &getMotionParams},
+                                                          {"tmz", &toolMarkZero},
+                                                          {"sd", &setDebug},
+                                                          {"ts", &taskStop}};
     while (std::cin >> cmd) {
         try {
             if (cmd == "q")
