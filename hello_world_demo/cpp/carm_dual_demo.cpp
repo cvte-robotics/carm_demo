@@ -80,7 +80,7 @@ void onCarmError(int err_code, const std::string err_msg) {
  *
  */
 void moveToHome() {
-    std::vector<double> joint = {0, 0.0, 0.0, 0, 0, 0};
+    std::vector<double> joint = {0, 0.0, 0.0, 0, 0, 0, 0};
     carm_->move_left_joint(joint);
     carm_->move_right_joint(joint);
     printf("moveToHome finished\n");
@@ -197,20 +197,22 @@ void printState() {
     auto right_eeff_pos = carm_->get_right_eeff_pos();
     auto right_eeff_tau = carm_->get_right_eeff_tau();
 
-    printf("current joint pos: %f, %f, %f, %f, %f, %f\n",
+    printf("current joint pos: %f, %f, %f, %f, %f, %f, %f\n",
            left_joint_pos[0],
            left_joint_pos[1],
            left_joint_pos[2],
            left_joint_pos[3],
            left_joint_pos[4],
-           left_joint_pos[5]);
-    printf("current joint pos: %f, %f, %f, %f, %f, %f\n",
+           left_joint_pos[5],
+           left_joint_pos[6]);
+    printf("current joint pos: %f, %f, %f, %f, %f, %f, %f\n",
            right_joint_pos[0],
            right_joint_pos[1],
            right_joint_pos[2],
            right_joint_pos[3],
            right_joint_pos[4],
-           right_joint_pos[5]);
+           right_joint_pos[5],
+           right_joint_pos[6]);
     printf("current cart pos: %f, %f, %f, %f, %f, %f, %f\n",
            left_cart_pos[0],
            left_cart_pos[1],
@@ -247,7 +249,7 @@ void printState() {
  *
  */
 void moveToTestJoint() {
-    std::vector<double> joint = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871};
+    std::vector<double> joint = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871, 0.0};
     carm_->move_left_joint(joint);
     carm_->move_right_joint(joint);
     printf("move_joint 1 finished\n");
@@ -259,7 +261,7 @@ void moveToTestJoint() {
  */
 void moveJointWithTime() {
     double time = 1.5;
-    std::vector<double> waypoints = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871};
+    std::vector<double> waypoints = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871, 0.0};
     carm_->move_left_joint(waypoints, time);
     carm_->move_right_joint(waypoints, time);
 }
@@ -299,10 +301,10 @@ void cycleTest() {
 
     ctrl_c_flag = 0;
     error_flag = 0;
-    std::vector<double> joint1 = {-0.293546, -0.519677, 0.201610, 0.073816, -0.867285, -0.000572};
-    std::vector<double> joint2 = {-0.975243, -0.338856, 0.161555, -0.472458, -1.107230, 0.014687};
+    std::vector<double> joint1 = {-0.293546, -0.519677, 0.201610, 0.073816, -0.867285, -0.000572, 0.0};
+    std::vector<double> joint2 = {-0.975243, -0.338856, 0.161555, -0.472458, -1.107230, 0.014687, 0.0};
 
-    std::vector<double> joint_home = {0, 0.0, 0.0, 0, 0, 0};
+    std::vector<double> joint_home = {0, 0.0, 0.0, 0, 0, 0, 0};
     std::string task_key;
     for (int i = 0; i < cycle_times; i++) {
         carm_->move_left_joint(joint2);
@@ -326,17 +328,18 @@ void inverseKineTest() {
     std::array<double, 7> quat_pose = {
             -0.012700, -0.001048, 0.304054, 0.696427, 0.000067, 0.717628, 0.000208};
     std::vector<double> ref_joint = {
-            -0.000191, -3.000412, 1.399824, -0.000191, -0.000191, -0.000191};
+            -0.000191, -3.000412, 1.399824, -0.000191, -0.000191, -0.000191, 0.0};
     std::vector<double> jnt_value;
     int ret = carm_->inverse_kine_left(0, quat_pose, ref_joint, jnt_value);
     if (ret == 1)
-        printf("jnt_value: %f, %f, %f, %f, %f, %f\n",
+        printf("jnt_value: %f, %f, %f, %f, %f, %f, %f\n",
                jnt_value[0],
                jnt_value[1],
                jnt_value[2],
                jnt_value[3],
                jnt_value[4],
-               jnt_value[5]);
+               jnt_value[5],
+               jnt_value[6]);
 
     printf("inverseCompTest, ret = %d\n", ret);
 }
@@ -348,7 +351,7 @@ void inverseKineTest() {
 void forwardKineTest() {
     std::array<double, 7> quat_pose;
     std::vector<double> jnt_value = {
-            -0.000191, -3.000412, 1.399824, -0.000191, -0.000191, -0.000191};
+            -0.000191, -3.000412, 1.399824, -0.000191, -0.000191, -0.000191, 0.0};
     int ret = carm_->forward_kine_left(0, jnt_value, quat_pose);
     if (ret == 1)
         printf("quat_pose: %f, %f, %f, %f, %f, %f, %f\n",
@@ -384,18 +387,18 @@ void movePvtWithJoint() {
 
     std::vector<std::vector<double>> waypoints = {
             // joint space
-            {-0.906196, -0.481900, -0.173381, 0.113871, 0.538072, -0.113871},
-            {-0.274472, -1.962170, 0.501450, 0.101664, 0.929085, -0.113871},
-            {-0.304608, -0.477682, -0.015449, 0.102427, 0.324826, -0.113871},
-            {0.520905, -1.539180, -0.261883, 0.174907, 0.330930, -0.113871},
-            {0.368315, -0.866924, 0.037956, 0.153926, 0.682269, -0.113871},
-            {-0.266079, -1.972910, 0.150493, 0.139048, -0.586900, -0.113489},
-            {-0.737202, -0.567801, 0.112726, 0.030708, 0.440033, -0.113489}};
+            {-0.906196, -0.481900, -0.173381, 0.113871, 0.538072, -0.113871, 0.0},
+            {-0.274472, -1.962170, 0.501450, 0.101664, 0.929085, -0.113871, 0.0},
+            {-0.304608, -0.477682, -0.015449, 0.102427, 0.324826, -0.113871, 0.0},
+            {0.520905, -1.539180, -0.261883, 0.174907, 0.330930, -0.113871, 0.0},
+            {0.368315, -0.866924, 0.037956, 0.153926, 0.682269, -0.113871, 0.0},
+            {-0.266079, -1.972910, 0.150493, 0.139048, -0.586900, -0.113489, 0.0},
+            {-0.737202, -0.567801, 0.112726, 0.030708, 0.440033, -0.113489, 0.0}};
 
     std::string task_key;
     bool is_joint_val = true;
 
-    std::vector<double> joint = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871};
+    std::vector<double> joint = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871, 0.0};
     carm_->move_left_joint(joint);
     sleep(1);
     carm_->move_left_joint_traj(waypoints, {0, 0.05, 0.06, 0.08, 0.04, 0.02, 0.03, 0}, time_1);
@@ -418,7 +421,7 @@ void movePvtWithPose() {
     std::string task_key;
     bool is_joint_val = true;
 
-    std::vector<double> joint = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871};
+    std::vector<double> joint = {-1.811820, -1.549150, 0.350767, 0.128748, 1.160640, -0.113871, 0.0};
     carm_->move_left_joint(joint);
     sleep(1);
     carm_->move_left_pose_traj(waypoints_2, {0, 0.05, 0.06, 0.08, 0.04, 0.02, 0.03, 0}, time_1);
